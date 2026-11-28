@@ -1,0 +1,12 @@
+{
+  "name": "stamp-it-live",
+  "version": "1.0.0",
+  "description": "Stamp It! classroom game with a live leaderboard",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

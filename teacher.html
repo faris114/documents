@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>חותמת! מסך מנחה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a live scoreboard for a Zoom screen share — big, calm, readable from far away
+IDEA: the archive desk turned into a race board: each player's row fills as documents get stamped
+PICTURE: the live race list itself, full width
+COLOUR and TYPE: deep teal desk, lime progress, red for the trap; Rubik heavy
+LAYOUT: header with join link and counters, race list below, small admin bar at the bottom */
+:root{--desk:#0f3b46;--desk2:#0b2f38;--hl:#d6f54a;--red:#ff6b5e;--soft:#cfe2e0}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(1200px 500px at 50% -10%,#ffffff14,transparent 60%),var(--desk);color:#fff;font:18px/1.5 Rubik,system-ui,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:24px max(4vw,16px) 40px}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end}
+h1{margin:0;font-size:clamp(34px,5vw,54px);font-weight:900;line-height:1.05;display:flex;align-items:center;gap:14px}
+h1 i{width:16px;height:16px;border-radius:50%;background:var(--red);animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.3}}
+.join{margin-top:8px;font-size:18px;color:var(--soft)}
+.join b{color:var(--hl);font-size:clamp(20px,2.6vw,28px);direction:ltr;unicode-bidi:embed;word-break:break-all}
+.stats{display:flex;gap:12px}
+.stat{background:#ffffff12;border-radius:14px;padding:10px 18px;text-align:center}
+.stat b{display:block;font-size:34px;font-weight:900;line-height:1;color:var(--hl)}
+.stat span{font-size:14px;color:var(--soft)}
+.race{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:10px}
+.race li{display:grid;grid-template-columns:52px minmax(120px,220px) minmax(0,1fr) 110px 40px;gap:14px;align-items:center;background:#ffffff10;border-radius:14px;padding:12px 16px}
+.race li.top1{background:#ffffff20;outline:2px solid var(--hl)}
+.pos{font-size:24px;font-weight:900;text-align:center}
+.nm{font-size:22px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bar span{height:16px;border-radius:5px;background:#ffffff20;transition:background .4s}
+.bar span.on{background:var(--hl)}
+.pts{font-size:24px;font-weight:800;text-align:left;white-space:nowrap}
+.st{font-size:24px;text-align:center}
+.empty{margin-top:40px;text-align:center;color:var(--soft);font-size:22px}
+.admin{margin-top:30px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--soft);font-size:15px}
+.admin input{min-height:44px;width:120px;border-radius:10px;border:1.5px solid #ffffff40;background:#ffffff10;color:#fff;font:16px Rubik,sans-serif;padding:6px 12px}
+.btn{min-height:44px;border-radius:10px;border:0;font:700 16px Rubik,sans-serif;cursor:pointer;padding:8px 18px;background:#ffffff18;color:#fff}
+.btn.warn{background:var(--red);color:#fff}
+.btn:focus-visible,.admin input:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+.legend{margin-top:14px;font-size:15px;color:var(--soft)}
+@media(max-width:760px){header{grid-template-columns:minmax(0,1fr)}.race li{grid-template-columns:36px minmax(0,1fr) 80px 30px}.race .bar{grid-column:2/-1;grid-row:2}.nm{font-size:18px}.pts{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1><i></i>חותמת! · טבלה חיה</h1>
+      <p class="join">היכנסו למשחק בכתובת: <b id="url"></b></p>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sN">0</b><span>משתתפים</span></div>
+      <div class="stat"><b id="sF">0</b><span>סיימו</span></div>
+      <div class="stat"><b id="sT">0</b><span>זיהו את המלכודת</span></div>
+    </div>
+  </header>
+  <p class="legend">🏁 סיים · 💥 נפל במלכודת · ✓ זיהה את המלכודת · הפס מתמלא עם כל מסמך שנחתם</p>
+  <ol class="race" id="race"></ol>
+  <p class="empty" id="empty">מחכים לשחקנים הראשונים…</p>
+  <div class="admin">
+    <span>סבב חדש (מוחק את הטבלה):</span>
+    <input id="pin" type="password" placeholder="קוד מנחה" autocomplete="off">
+    <button class="btn" id="reset">סבב חדש</button>
+    <span id="msg"></span>
+  </div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s);
+$('#url').textContent=location.origin;
+let armed=false;
+function row(p,k,total){
+  const li=document.createElement('li');if(k==0&&p.best>0)li.className='top1';
+  const pos=document.createElement('span');pos.className='pos';pos.textContent=k+1;
+  const nm=document.createElement('span');nm.className='nm';nm.textContent=p.name;
+  const bar=document.createElement('div');bar.className='bar';
+  for(let j=0;j<total;j++){const s=document.createElement('span');if(j<(p.done?total:p.step))s.className='on';bar.append(s)}
+  const pts=document.createElement('span');pts.className='pts';pts.textContent=Math.max(p.best,p.score).toLocaleString('he-IL');
+  const st=document.createElement('span');st.className='st';st.textContent=(p.trap===false?'💥':p.trap===true?'✓':'')+(p.done?'🏁':'');
+  li.append(pos,nm,bar,pts,st);return li}
+function draw(s){
+  const ps=s.players;$('#sN').textContent=ps.length;$('#sF').textContent=ps.filter(p=>p.done).length;$('#sT').textContent=ps.filter(p=>p.trap===true).length;
+  const list=[...ps].sort((a,b)=>(Math.max(b.best,b.score)-Math.max(a.best,a.score))||(b.step-a.step));
+  $('#race').replaceChildren(...list.map((p,k)=>row(p,k,s.total)));$('#empty').hidden=ps.length>0}
+const es=new EventSource('/api/events');
+es.onmessage=e=>{try{draw(JSON.parse(e.data))}catch(x){}};
+es.onerror=()=>{$('#msg').textContent='מתחבר מחדש…'};es.onopen=()=>{$('#msg').textContent=''};
+$('#reset').onclick=async()=>{
+  if(!armed){armed=true;$('#reset').className='btn warn';$('#reset').textContent='לחצו שוב לאישור';setTimeout(()=>{armed=false;$('#reset').className='btn';$('#reset').textContent='סבב חדש'},4000);return}
+  armed=false;$('#reset').className='btn';$('#reset').textContent='סבב חדש';
+  try{const r=await fetch('/api/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:$('#pin').value})});
+    $('#msg').textContent=r.ok?'הטבלה נוקתה. אפשר להתחיל סבב חדש.':'קוד מנחה שגוי.'}catch(e){$('#msg').textContent='אין חיבור לשרת.'}};
+}
+</script>
+</body>
+</html>

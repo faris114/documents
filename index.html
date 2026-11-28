@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>חותמת! משחק ארכיון</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quick, playful arcade round — first day at a research archive
+IDEA: a stamping desk: documents slide in, the player slams an ink stamp on each
+PICTURE: the paper document in the middle of a deep teal desk, stamped in red ink
+COLOUR and TYPE: deep teal desk, paper white, ink red stamps, lime for score; Rubik heavy for stamps
+LAYOUT: top HUD (doc count, timer, score), document centre, stamp buttons below; one column */
+:root{color-scheme:light dark;--desk:light-dark(#0f3b46,#0b2a31);--desk2:light-dark(#0b2f38,#081f25);--paper:#fdfdfb;--ink:#1a2a28;--red:#c8281e;--hl:#d6f54a;--ok:#1d8a55;--soft:#cfe2e0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 50% -10%,#ffffff14,transparent 60%),var(--desk);color:#fff;font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
+.app{max-width:640px;margin:0 auto;padding:18px 16px 28px;min-height:100vh;display:flex;flex-direction:column}
+h1{font-size:clamp(40px,9vw,58px);font-weight:900;line-height:1;margin:0}
+h2{font-size:26px;margin:0;line-height:1.15}
+p{margin:.45em 0}
+.scr[hidden]{display:none}
+.scr{flex:1;display:flex;flex-direction:column;animation:in .4s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(12px)}}
+.btn{min-height:48px;border-radius:12px;border:0;font:700 17px Rubik,sans-serif;cursor:pointer;padding:10px 22px}
+.btn.go{background:var(--hl);color:#10211f}.btn.ghost{background:#ffffff14;color:#fff;border:1.5px solid #ffffff40}
+.btn:focus-visible,.stamp:focus-visible{outline:3px solid var(--hl);outline-offset:3px}
+.intro{gap:16px;justify-content:center}
+.intro .boss{background:var(--paper);color:var(--ink);border-radius:14px;padding:16px 18px;position:relative;box-shadow:0 20px 40px -20px #000c}
+.intro .boss b{color:var(--red)}
+.intro .boss::after{content:"";position:absolute;bottom:-12px;right:34px;border:12px solid transparent;border-top-color:var(--paper);border-bottom:0}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:14px}
+.legend div{background:#ffffff10;border-radius:10px;padding:8px 10px}.legend b{display:block;color:var(--hl)}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700}
+.hud .pill{background:#ffffff14;border-radius:99px;padding:6px 14px;white-space:nowrap}
+.hud .sc{color:var(--hl);font-size:20px}
+.combo{color:var(--hl);font-weight:900;min-width:60px;text-align:center;transition:transform .2s}
+.timer{height:8px;background:#ffffff20;border-radius:99px;margin:12px 0 16px;overflow:hidden}
+.timer i{display:block;height:100%;background:var(--hl);width:100%}
+.timer i.low{background:#ff8a80}
+.stage{position:relative;flex:1;display:grid;place-items:center;min-height:270px}
+.doc{background:var(--paper);color:var(--ink);border-radius:6px;padding:22px 22px 26px;width:100%;box-shadow:0 2px 0 #0002,0 30px 50px -24px #000d;position:relative;overflow:hidden}
+.doc.enter{animation:slide .45s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes slide{from{transform:translateX(-120%) rotate(-8deg);opacity:0}}
+.doc .kind{font-size:13px;color:#56706c;border-bottom:1px solid #e1e8e6;padding-bottom:6px;margin-bottom:10px;display:flex;justify-content:space-between;gap:8px}
+.doc .t{font-size:18px;font-weight:500;line-height:1.6}
+.doc .q{margin-top:10px;font-size:14px;color:#3d5450;background:#eef4f2;border-radius:8px;padding:6px 10px}
+.ink{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-14deg) scale(2.4);opacity:0;border:5px solid currentColor;border-radius:10px;padding:4px 18px;font:900 clamp(26px,7vw,38px) Rubik,sans-serif;white-space:nowrap;pointer-events:none;mix-blend-mode:multiply}
+.ink.on{animation:slam .35s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes slam{to{opacity:.88;transform:translate(-50%,-50%) rotate(-14deg) scale(1)}}
+.shake{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(8px)}50%{transform:translateX(-8px)}75%{transform:translateX(4px)}}
+.stamps{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:18px}
+.stamp{grid-column:span 2;min-height:62px;border-radius:12px;border:0;background:#fff;color:var(--red);font:800 17px Rubik,sans-serif;cursor:pointer;box-shadow:0 5px 0 #b9c9c6;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:6px}
+.stamp small{font-weight:500;font-size:12px;color:#56706c}
+.stamp:nth-child(4){grid-column:2/span 2}
+.stamp.fine{color:var(--ok)}
+.stamp:active{transform:translateY(4px);box-shadow:0 1px 0 #b9c9c6}
+.stamp:disabled{opacity:.5;cursor:default}
+.fb{margin-top:16px;border-radius:12px;padding:12px 16px;background:#ffffff12;border-inline-start:5px solid var(--hl)}
+.fb.bad{border-color:#ff8a80}.fb b{font-size:18px}
+.fb .row{display:flex;justify-content:flex-end;margin-top:8px}
+.trap{display:inline-block;background:var(--red);color:#fff;font-weight:800;font-size:13px;border-radius:6px;padding:1px 8px}
+.end{gap:14px}
+.medal{background:var(--paper);color:var(--ink);border-radius:16px;padding:22px;text-align:center;box-shadow:0 30px 50px -24px #000d}
+.medal .r{font-size:clamp(28px,7vw,40px);font-weight:900;line-height:1.1;color:var(--red)}
+.medal .n{font-size:15px;color:#56706c;margin-top:6px}
+.line{background:#ffffff12;border:1.5px dashed #ffffff50;border-radius:12px;padding:12px 14px;font-weight:700;text-align:center}
+.row2{display:flex;gap:10px;flex-wrap:wrap}.row2 .btn{flex:1}
+.miss{font-size:15px}.miss li{margin-bottom:6px}
+.tip{font-size:14px;color:var(--soft)}
+.ic{display:inline-flex;vertical-align:-.15em}.ic svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.stamp .ic{font-size:26px;margin-bottom:3px}
+.doc .kind .ic{font-size:18px;color:#0f3b46;margin-inline-end:6px}
+.doc .wm{position:absolute;bottom:8px;left:10px;font-size:78px;color:#0f3b4614;pointer-events:none}
+.legend .ic{font-size:22px;color:var(--hl);margin-inline-end:6px}
+.boss{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
+.av{width:58px;height:58px;border-radius:50%;background:#0f3b46;display:grid;place-items:center}
+.medal .tr{font-size:56px;color:#c8281e;display:block;margin:0 auto 4px}
+.hud .ic{font-size:17px;margin-inline-end:4px}
+.tlab{display:flex;align-items:center;gap:8px;margin:12px 0 16px}.tlab .timer{flex:1;margin:0}.tlab .ic{font-size:18px;color:var(--hl)}
+.fb .ic{font-size:20px;margin-inline-end:6px}
+.miss .ic{color:#ff8a80;margin-inline-end:6px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.ink.on{opacity:.88;transform:translate(-50%,-50%) rotate(-14deg)}}
+@media(max-width:420px){.stamp{font-size:15px;min-height:58px}.doc .t{font-size:16.5px}}
+.nmw{display:grid;gap:6px;font-weight:700}
+.nmw input{min-height:50px;border-radius:12px;border:2px solid #ffffff50;background:#ffffff12;color:#fff;font:500 18px Rubik,sans-serif;padding:8px 14px}
+.nmw input:focus{outline:3px solid var(--hl);border-color:transparent}
+.err{color:#ff8a80;font-size:14px;min-height:20px;margin:0}
+.live{font-size:13px;color:var(--soft);text-align:center;margin-top:8px;min-height:18px}
+.live b{color:#ff6b5e}
+.lb{background:#ffffff10;border-radius:16px;padding:16px 18px}
+.lb h2{font-size:20px;display:flex;align-items:center;gap:8px}
+.lb h2 i{width:10px;height:10px;border-radius:50%;background:#ff6b5e;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.lb ol{list-style:none;padding:0;margin:12px 0 6px;display:grid;gap:6px}
+.lb li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;background:#ffffff10;border-radius:10px;padding:8px 12px}
+.lb li.mine{background:var(--hl);color:#10211f;font-weight:800}
+.lb .pos{font-weight:900;text-align:center}.lb .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb .pts{font-weight:700;white-space:nowrap}
+.lb p{margin:4px 0 0;font-size:14px;color:var(--soft)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<section class="scr intro" id="sIntro">
+  <h1>חותמת!</h1>
+  <div class="boss"><div class="av"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="17" r="9" fill="#fdfdfb"/><path d="M7 40a15 15 0 0 1 30 0z" fill="#d6f54a"/><circle cx="18.5" cy="17" r="3" fill="none" stroke="#0f3b46" stroke-width="1.6"/><circle cx="25.5" cy="17" r="3" fill="none" stroke="#0f3b46" stroke-width="1.6"/><path d="M21.5 17h1M19 22q3 2 6 0" stroke="#0f3b46" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M13 14q1-8 9-8t9 8" fill="#0f3b46"/></svg></div><div><p>ברוכים הבאים ליום הראשון שלכם בארכיון המחקר! 👋</p><p>צוות המחקר צריך מסמכים כדי לחקור מדיניות חינוך — אבל חלק מהמסמכים <b>בעייתיים</b>. כל מסמך מקבל חותמת אחת: מה הבעיה שלו לפי Scott? ואם הכול בסדר — חותמת ״תקין״.</p><p>יש לכם <b>25 שניות</b> לכל מסמך. רצף תשובות נכונות מכפיל נקודות. ⚠️ ויש מלכודת אחת…</p></div></div>
+  <div class="legend">
+    <div><b><span class="ic" data-i="auth"></span>אותנטיות</b>האם המסמך אמיתי ומקורו ידוע?</div>
+    <div><b><span class="ic" data-i="cred"></span>אמינות</b>האם אפשר לסמוך על המידע שבו?</div>
+    <div><b><span class="ic" data-i="rep"></span>ייצוגיות</b>האם הוא מייצג מעבר לעצמו?</div>
+    <div><b><span class="ic" data-i="mean"></span>משמעות</b>האם המושגים בו ברורים בהקשר?</div>
+  </div>
+  <label class="nmw">השם שלכם (שם פרטי או כינוי)<input id="name" maxlength="20" autocomplete="off" placeholder="לדוגמה: נועה"></label><p class="err" id="nmErr"></p>
+  <button class="btn go" id="start">התחילו לחתום ←</button>
+  <p class="tip">כל המסמכים בדיוניים ונכתבו לצורכי למידה.</p>
+</section>
+
+<section class="scr" id="sGame" hidden>
+  <div class="hud"><span class="pill"><span class="ic" data-i="file"></span>מסמך <span id="n">1</span>/4</span><span class="combo" id="combo"></span><span class="pill"><span class="ic" data-i="star"></span><span class="sc" id="sc">0</span></span></div>
+  <div class="live" id="live"></div>
+  <div class="tlab"><span class="ic" data-i="clock"></span><div class="timer"><i id="bar"></i></div></div>
+  <div class="stage"><article class="doc" id="doc"><div class="kind"><span id="kind"></span><span id="trapTag"></span></div><div class="t" id="txt"></div><div class="q" id="use"></div><div class="wm" id="wm"></div><div class="ink" id="ink"></div></article></div>
+  <div class="stamps" id="stamps">
+    <button class="stamp" data-c="0"><span class="ic" data-i="auth"></span>אותנטיות<small>אמיתי?</small></button>
+    <button class="stamp" data-c="1"><span class="ic" data-i="cred"></span>אמינות<small>אפשר לסמוך?</small></button>
+    <button class="stamp" data-c="2"><span class="ic" data-i="rep"></span>ייצוגיות<small>מייצג?</small></button>
+    <button class="stamp" data-c="3"><span class="ic" data-i="mean"></span>משמעות<small>ברור?</small></button>
+    <button class="stamp fine" data-c="4"><span class="ic" data-i="ok"></span>תקין<small>אין בעיה</small></button>
+  </div>
+  <div id="fb"></div>
+</section>
+
+<section class="scr end" id="sEnd" hidden>
+  <div class="medal"><span class="ic tr" data-i="trophy"></span><div class="n">הדרגה שלכם בארכיון</div><div class="r" id="rank"></div><p id="rfb" style="margin:8px 0 0;font-size:16px"></p><div class="n" id="stats"></div></div>
+  <div class="lb"><h2><i></i>טבלת המובילים · בזמן אמת</h2><ol id="lb"></ol><p id="me"></p><p id="lbWait"></p></div>
+  <div class="line" id="line"></div>
+  <div class="row2"><button class="btn go" id="copy">העתיקו את התוצאה לצ׳אט</button><button class="btn ghost" id="again">↺ שחקו שוב</button></div>
+  <div id="missBox"></div>
+  <p class="tip">💡 זכרו: מסמך רשמי ואמיתי (אותנטי) הוא לא בהכרח מסמך שאפשר לסמוך עליו (אמין).</p>
+</section>
+
+</div>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const I={auth:'<path d="M4.5 9a8 8 0 0 1 15 0"/><path d="M7 12a5 5 0 0 1 10 0v1.5"/><path d="M12 12v3.5a6 6 0 0 1-2 4.5"/><path d="M9.5 13v1.5a8 8 0 0 1-1.6 4.8"/><path d="M14.6 14.5a10 10 0 0 1-1.1 5.5"/>',
+cred:'<path d="M12 4v16M7.5 20h9M4.5 7h15"/><path d="M4.5 7l-3 6.5a3 3 0 0 0 6 0zM19.5 7l-3 6.5a3 3 0 0 0 6 0z"/>',
+rep:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3 20a6 6 0 0 1 12 0M14.5 20a4.5 4.5 0 0 1 7-3.8"/>',
+mean:'<path d="M4 5h16v11H9l-5 4z"/><path d="M10 9.2a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.5M12 14.4v.01"/>',
+ok:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',bad:'<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',
+file:'<path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14.5 2.5V7H19M9 12h7M9 16h5"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+clock:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>',trophy:'<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v3.5M8.5 21h7M9.5 16.5h5V21h-5z"/>',
+phone:'<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>',chart:'<path d="M4 20V4M4 20h16"/><path d="M8 17v-4M12 17V9M16 17V6"/>',
+letter:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>',plan:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M8.5 10h7M8.5 14h7M8.5 18h4"/>',
+seal:'<path d="M6 2.5h8.5L19 7v14.5H6z"/><path d="M14.5 2.5V7H19"/><circle cx="12" cy="14" r="3.2"/><path d="M10.5 16.8l-.8 3.2 2.3-1 2.3 1-.8-3.2"/>',
+pie:'<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15 3a8.5 8.5 0 0 1 6 6h-6z"/>',
+meet:'<circle cx="12" cy="12" r="4"/><circle cx="12" cy="3.8" r="1.7"/><circle cx="12" cy="20.2" r="1.7"/><circle cx="3.8" cy="12" r="1.7"/><circle cx="20.2" cy="12" r="1.7"/>',
+docs:'<rect x="3" y="7" width="11" height="14.5" rx="1.5"/><path d="M8 7V2.5h12v14.5h-6M6 12h5M6 16h5"/>',
+time:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'};
+const ic=n=>`<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg></span>`;
+$$('.ic[data-i]').forEach(e=>e.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${I[e.dataset.i]}</svg>`);
+const CI=['auth','cred','rep','mean','ok'];
+const C=['אותנטיות','אמינות','ייצוגיות','משמעות','תקין'];
+const D=[
+ {i:'phone',k:'צילום מסך · קבוצת הורים',t:'״חוזר משרד החינוך״ שהופץ בוואטסאפ: אין לוגו, אין חתימה ואין מספר חוזר.',u:'שימוש מתוכנן: לחקור את מדיניות המשרד.',c:0,w:'לפני ששואלים אם המידע נכון, צריך לוודא שהמסמך אמיתי ושאפשר לזהות את מקורו.'},
+ {i:'letter',k:'מכתב אישי · מורה',t:'מורה אחת מתארת בהתרגשות איך הטאבלטים שינו את הכיתה שלה.',u:'שימוש מתוכנן: לטעון על ״חוויית כל המורים במחוז״.',c:2,w:'מכתב של מורה אחת אינו מייצג בהכרח את חוויית כלל המורים.'},
+ {i:'seal',k:'חוזר רשמי · יחידת התוכנית במשרד',t:'חוזר מקורי, חתום וממוספר: ״התוכנית הצליחה בכל בתי הספר.״ נכתב על ידי היחידה שמפעילה את התוכנית, לפני שנערכה הערכה.',u:'שימוש מתוכנן: להוכיח שהתוכנית הצליחה.',c:1,trap:1,w:'זו המלכודת: המסמך אותנטי (מקורי, חתום וממוספר), אבל מסמך אותנטי אינו בהכרח מדויק במידע שהוא מציג. כאן היחידה שמפעילה את התוכנית מעידה על הצלחתה, ועוד לפני שנערכה הערכה. לכן הבעיה היא אמינות.'},
+ {i:'docs',k:'שני מסמכי מדיניות · 2010 ו־2025',t:'בשניהם מופיע ״למידה משמעותית״: ב־2010 הכוונה ללמידה רגשית, ב־2025 ללמידה עם בינה מלאכותית.',u:'שימוש מתוכנן: להשוות את המטרות לאורך זמן.',c:3,w:'אותה מילה, משמעות שונה. השוואה לאורך זמן מחייבת לבדוק מה המושג ציין בכל תקופה ובכל הקשר.'}];
+const RANKS=[[0,'חוקר/ת בתחילת הדרך','כדאי לחדד את ההבחנה בין מקור אמין למסקנה מבוססת.'],[2,'חוקר/ת מתפתח/ת','יש בסיס טוב. כדאי לחזור להבחנה בין ארבעת הקריטריונים של Scott.'],[3,'חוקר/ת חד/ת עין','ניתוח ביקורתי טוב. נותר לדייק בהבחנה אחת.'],[4,'חוקר/ת ביקורתי/ת','זיהית את כל הבעיות, כולל ההבחנה בין אותנטיות לאמינות.']];
+const T=25;let i,score,streak,right,trapOk,wrong,tLeft,tick,locked;
+const show=id=>$$('.scr').forEach(s=>s.hidden=s.id!=id);
+let me=null,ST=null;
+try{$('#name').value=localStorage.getItem('stampName')||''}catch(e){}
+const api=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.ok?r.json():Promise.reject(r.status));
+async function join(name){try{const j=await api('/api/join',{name});me={id:j.id,name};try{localStorage.setItem('stampName',name)}catch(e){}return true}catch(e){return false}}
+async function send(extra){if(!me)return;const body=Object.assign({id:me.id,step:Math.min(i+1,D.length),score,right,trap:trapOk,done:false},extra);
+  try{await api('/api/progress',body)}catch(e){if(e==404&&await join(me.name)){body.id=me.id;api('/api/progress',body).catch(()=>{})}}}
+function live(){try{const es=new EventSource('/api/events');es.onmessage=e=>{try{ST=JSON.parse(e.data)}catch(x){return}draw()}}catch(e){}}
+function draw(){if(!ST)return;const all=ST.players,fin=all.filter(p=>p.done||p.best>0),n=all.length;
+  $('#live').innerHTML=n?`<b>●</b> חי: ${n} משתתפים · ${all.filter(p=>p.done).length} סיימו`:'';
+  const lb=$('#lb');lb.replaceChildren(...fin.slice(0,10).map((p,k)=>{const li=document.createElement('li');if(me&&p.id==me.id)li.className='mine';
+    const a=document.createElement('span');a.className='pos';a.textContent=k+1;const b=document.createElement('span');b.className='nm';b.textContent=p.name;
+    const c=document.createElement('span');c.className='pts';c.textContent=(p.best||p.score).toLocaleString('he-IL');li.append(a,b,c);return li}));
+  const k=me?fin.findIndex(p=>p.id==me.id):-1;$('#me').textContent=k>=0?`המקום שלכם: ${k+1} מתוך ${fin.length} שסיימו`:'';
+  const still=n-all.filter(p=>p.done).length;$('#lbWait').textContent=still>0?`עוד ${still} משחקים עכשיו — הטבלה מתעדכנת לבד`:''}
+live();
+async function start(){const nm=$('#name').value.trim();if(!nm){$('#nmErr').textContent='כתבו שם כדי להצטרף לטבלה';$('#name').focus();return}
+  if(!me||me.name!==nm){$('#start').disabled=true;$('#nmErr').textContent='';const ok=await join(nm);$('#start').disabled=false;
+    if(!ok){$('#nmErr').textContent='השרת מתעורר… נסו שוב בעוד כמה שניות';return}}else send({restart:true});
+  i=0;score=0;streak=0;right=0;trapOk=null;wrong=[];show('sGame');load()}
+function load(){const d=D[i];locked=false;$('#n').textContent=i+1;$('#kind').innerHTML=ic(d.i)+d.k;$('#wm').innerHTML=ic(d.i);$('#txt').textContent=d.t;$('#use').textContent=d.u;$('#trapTag').textContent='';
+  const ink=$('#ink');ink.className='ink';ink.textContent='';$('#fb').innerHTML='';$$('.stamp').forEach(b=>b.disabled=false);
+  const doc=$('#doc');doc.classList.remove('enter');void doc.offsetWidth;doc.classList.add('enter');
+  tLeft=T;bar();clearInterval(tick);tick=setInterval(()=>{tLeft-=.1;bar();if(tLeft<=0)answer(-1)},100)}
+function bar(){const b=$('#bar');b.style.width=Math.max(0,tLeft/T*100)+'%';b.classList.toggle('low',tLeft<7)}
+function answer(c){if(locked)return;locked=true;clearInterval(tick);$$('.stamp').forEach(b=>b.disabled=true);
+  const d=D[i],ok=c==d.c,ink=$('#ink');
+  if(c>=0){ink.textContent=C[c];ink.style.color=c==4?'var(--ok)':'var(--red)';ink.classList.add('on')}
+  if(d.trap){trapOk=ok;$('#trapTag').innerHTML='<span class="trap">מלכודת!</span>'}
+  let pts=0;if(ok){streak++;right++;pts=Math.round((100+tLeft*6)*Math.min(streak,3));score+=pts}else{streak=0;wrong.push(i);$('#doc').classList.add('shake');setTimeout(()=>$('#doc').classList.remove('shake'),400)}
+  $('#sc').textContent=score;send({});$('#combo').textContent=streak>1?'×'+Math.min(streak,3)+' רצף!':'';
+  const head=c<0?ic('time')+'נגמר הזמן!':ok?ic('ok')+`נכון! +${pts}`:ic('bad')+'לא בדיוק';
+  $('#fb').innerHTML=`<div class="fb ${ok?'':'bad'}"><b>${head}</b><p>התשובה: ${ic(CI[d.c])}<b>${C[d.c]}</b>. ${d.w}</p><div class="row"><button class="btn go" id="nx">${i<D.length-1?'למסמך הבא ←':'לתוצאה ←'}</button></div></div>`;
+  $('#nx').onclick=next;$('#nx').focus({preventScroll:true});$('#fb').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function next(){i++;if(i<D.length)load();else end()}
+function end(){show('sEnd');send({step:D.length,done:true});draw();const R=RANKS.filter(x=>right>=x[0]).pop(),r=R[1];$('#rfb').textContent=R[2];
+  $('#rank').textContent=r;$('#stats').textContent=`${right} מתוך ${D.length} נכונות · ${score.toLocaleString('he-IL')} נקודות`;
+  const line=`🗂 חותמת! · ${r} · ${right}/${D.length} · ${score.toLocaleString('he-IL')} נק׳ · מלכודת: ${trapOk?'זוהתה ✓':'לא זוהתה ✗'}`;$('#line').textContent=line;$('#copy').dataset.t=line;
+  $('#missBox').innerHTML=wrong.length?`<div class="fb bad miss"><b>מסמכים שכדאי לחזור אליהם</b><ul>${wrong.map(k=>`<li>${ic(D[k].i)}${D[k].k} — <b>${C[D[k].c]}</b></li>`).join('')}</ul></div>`:'<div class="fb"><b>'+ic('trophy')+'כל המסמכים אובחנו נכון.</b></div>'}
+$('#start').onclick=start;$('#again').onclick=()=>{show('sIntro')};$('#name').onkeydown=e=>{if(e.key=='Enter')start()};
+$('#stamps').onclick=e=>{const b=e.target.closest('.stamp');b&&answer(+b.dataset.c)};
+document.addEventListener('keydown',e=>{if(!$('#sGame').hidden&&!locked&&'12345'.includes(e.key)&&e.key)answer(+e.key-1)});
+$('#copy').onclick=async()=>{const t=$('#copy').dataset.t,b=$('#copy');
+  try{await navigator.clipboard.writeText(t);b.textContent='הועתק! הדביקו בצ׳אט של זום'}
+  catch(err){const r=document.createRange();r.selectNodeContents($('#line'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='סמנו את השורה והעתיקו (Ctrl+C)'}
+  setTimeout(()=>b.textContent='העתיקו את התוצאה לצ׳אט',2500)};
+}
+</script>
+</body>
+</html>
